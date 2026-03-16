@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QCM OCR — Banque d’images</title>
+
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <style>
+    .thumb {
+      aspect-ratio: 16 / 10;
+      object-fit: cover;
+      width: 100%;
+    }
+    .file-name {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: .85rem;
+    }
+  </style>
+</head>
+
+<body class="bg-light">
+
+  <!-- Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container">
+      <a class="navbar-brand fw-semibold" href="/">📝 QCM OCR</a>
+      <div class="ms-auto d-flex gap-2">
+        <span class="badge text-bg-secondary align-self-center" id="countBadge">0 fichiers</span>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container py-4">
+
+    <!-- Header -->
+    <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-3">
+      <div>
+        <h1 class="h3 mb-1 fw-bold">Banque de questions (PNG)</h1>
+        <p class="text-muted mb-0">Clique sur une image pour extraire la question et les réponses via OCR.</p>
+      </div>
+
+      <!-- Search -->
+      <div class="col-12 col-md-5 col-lg-4">
+        <label class="form-label fw-semibold mb-1">Recherche</label>
+        <input id="searchInput" type="text" class="form-control" placeholder="Ex: q1, aws, question...">
+      </div>
+    </div>
+
+    {% if files and files|length > 0 %}
+      <!-- Grid -->
+      <div class="row g-4" id="cardsGrid">
+        {% for f in files %}
+          <div class="col-12 col-sm-6 col-lg-4 card-item" data-name="{{ f|lower }}">
+            <div class="card shadow-sm border-0 h-100">
+              <img
+                src="{{ url_for('documents', filename=f) }}"
+                class="card-img-top thumb"
+                alt="{{ f }}"
+                loading="lazy"
+              >
+
+              <div class="card-body">
+                <div class="d-flex align-items-center justify-content-between gap-2">
+                  <div class="file-name text-muted text-truncate" title="{{ f }}">{{ f }}</div>
+                  <span class="badge text-bg-light">PNG</span>
+                </div>
+
+                <div class="d-grid mt-3">
+                  <a href="{{ url_for('quiz', filename=f) }}" class="btn btn-primary">
+                    Ouvrir le QCM →
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+
+    {% else %}
+      <div class="alert alert-warning">
+        Aucun fichier PNG trouvé dans <code>documents/</code>.<br>
+        Ajoute tes images (ex: <code>q1.png</code>, <code>q2.png</code>) puis rafraîchis la page.
+      </div>
+    {% endif %}
+
+  </main>
+
+  <script>
+    const searchInput = document.getElementById("searchInput");
+    const items = Array.from(document.querySelectorAll(".card-item"));
+    const countBadge = document.getElementById("countBadge");
+
+    function updateCount(visible) {
+      countBadge.textContent = visible + (visible > 1 ? " fichiers" : " fichier");
+    }
+
+    function filterCards() {
+      const q = (searchInput.value || "").trim().toLowerCase();
+      let visible = 0;
+
+      items.forEach(el => {
+        const name = el.getAttribute("data-name") || "";
+        const match = name.includes(q);
+        el.style.display = match ? "" : "none";
+        if (match) visible++;
+      });
+
+      updateCount(visible);
+    }
+
+    // Init
+    updateCount(items.length);
+
+    // Live search
+    searchInput.addEventListener("input", filterCards);
+  </script>
+
+  <!-- Bootstrap JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QCM</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <style>
+    .q-title { line-height: 1.25; }
+    .choice { cursor: pointer; }
+    .choice:hover { background: rgba(13,110,253,.06); }
+    .choice .badge { min-width: 2.4rem; }
+    .img-wrap img { width: 100%; height: auto; }
+    pre { margin: 0; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+  </style>
+</head>
+
+<body class="bg-light">
+
+  <nav class="navbar navbar-dark bg-dark">
+    <div class="container">
+      <a class="navbar-brand fw-semibold" href="/">📝 QCM OCR</a>
+      <a class="btn btn-outline-light btn-sm" href="/">← Retour</a>
+    </div>
+  </nav>
+
+  <main class="container py-4">
+
+    <div class="row g-4">
+
+      <!-- GAUCHE -->
+      <div class="col-lg-7">
+
+        <!-- QUESTION -->
+        <div class="card shadow-sm border-0 mb-3">
+          <div class="card-body p-4">
+            <div class="d-flex align-items-start gap-2">
+              <span class="badge text-bg-primary">QUESTION</span>
+
+              <div class="flex-grow-1">
+                {% if question %}
+                  <!-- Affichage bloc (si la question est longue) -->
+                  <div class="fw-bold fs-5 q-title" style="white-space: pre-wrap; word-break: break-word;">
+                    {{ question }}
+                  </div>
+                {% else %}
+                  <div class="fw-bold fs-5 q-title text-danger">
+                    Question non détectée (OCR)
+                  </div>
+                  <div class="text-muted small mt-2">
+                    Conseil : ajuste le prétraitement (threshold) ou la méthode d’extraction.
+                  </div>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- REPONSES -->
+        <div class="card shadow-sm border-0">
+          <div class="card-header bg-white border-0 px-4 pt-4 pb-2">
+            <div class="d-flex align-items-center justify-content-between">
+              <div class="fw-semibold">Réponses</div>
+
+              {% if answers and answers|length > 0 %}
+                <span class="badge text-bg-light">{{ answers|length }} options détectées</span>
+              {% else %}
+                <span class="badge text-bg-warning">fallback OCR</span>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="card-body px-4 pb-4 pt-2">
+
+            <form method="post" class="mt-2">
+              <input type="hidden" name="filename" value="{{ filename }}">
+
+              {% if answers and answers|length > 0 %}
+
+                <!-- Cas normal: on utilise answers -->
+                <div class="list-group">
+                  {% for a in answers %}
+                    <label class="list-group-item d-flex gap-3 align-items-start choice py-3">
+                      <input class="form-check-input mt-1" type="radio" name="answer" value="{{ loop.index0 }}" required>
+                      <span class="badge rounded-pill text-bg-secondary">#{{ loop.index }}</span>
+                      <div class="flex-grow-1" style="white-space: normal; word-break: break-word;">
+                        {{ a }}
+                      </div>
+                    </label>
+                  {% endfor %}
+                </div>
+
+              {% else %}
+
+                {# -------------------------------------------------------
+                   Fallback: on essaie d'afficher des "options candidates"
+                   depuis raw_text si extraction a échoué.
+                   On garde uniquement les lignes qui ressemblent à des choix.
+                   ------------------------------------------------------- #}
+
+                {% set lines = raw_text.split('\n') if raw_text else [] %}
+
+                {% set candidates = [] %}
+                {% for l in lines %}
+                  {% set s = l.strip() %}
+                  {% if s %}
+                    {% if
+                      s.startswith('□') or s.startswith('■') or s.startswith('•') or s.startswith('-') or
+                      (s|length > 2 and s[0] in ['A','B','C','D'] and s[1] in [')','.', '-', ' ']) or
+                      (s|length > 2 and s[0] in ['1','2','3','4','5','6','7','8','9'] and s[1] in [')','.', '-', ' '])
+                    %}
+                      {% set _ = candidates.append(s) %}
+                    {% endif %}
+                  {% endif %}
+                {% endfor %}
+
+                {% if candidates|length > 0 %}
+                  <div class="alert alert-warning">
+                    <div class="fw-semibold">Extraction des options non fiable</div>
+                    <div class="small text-muted mt-1">Je t’affiche des options candidates basées sur l’OCR brut.</div>
+                  </div>
+
+                  <div class="list-group">
+                    {% for c in candidates %}
+                      <label class="list-group-item d-flex gap-3 align-items-start choice py-3">
+                        <input class="form-check-input mt-1" type="radio" name="answer" value="{{ loop.index0 }}" required>
+                        <span class="badge rounded-pill text-bg-secondary">#{{ loop.index }}</span>
+                        <div class="flex-grow-1" style="white-space: normal; word-break: break-word;">
+                          {{ c }}
+                        </div>
+                      </label>
+                    {% endfor %}
+                  </div>
+                {% else %}
+                  <div class="alert alert-danger mb-0">
+                    <div class="fw-semibold">Aucune option détectée</div>
+                    <div class="small mt-1 text-muted">
+                      L’OCR ne ressort pas clairement les choix (cases/puces/lettres).
+                      Regarde l’OCR brut à droite pour diagnostiquer.
+                    </div>
+                  </div>
+                {% endif %}
+
+              {% endif %}
+
+              <div class="d-flex gap-2 mt-3">
+                <button type="submit" class="btn btn-primary" {% if (not answers or answers|length==0) and (not raw_text) %}disabled{% endif %}>
+                  ✅ Valider
+                </button>
+                <button type="reset" class="btn btn-outline-secondary">
+                  ↩️ Réinitialiser
+                </button>
+              </div>
+
+            </form>
+
+          </div>
+        </div>
+
+        <p class="small text-muted mt-3 mb-0">
+          Si ça “ne match pas”, c’est que l’extraction mélange question et options : le fallback aide, mais on peut aussi améliorer l’OCR (psm/threshold).
+        </p>
+
+      </div>
+
+      <!-- DROITE -->
+      <div class="col-lg-5">
+
+        <div class="card shadow-sm border-0 mb-4">
+          <div class="card-header bg-white border-0 d-flex align-items-center justify-content-between">
+            <div class="fw-semibold">📷 Image source</div>
+            <span class="badge text-bg-light">{{ filename }}</span>
+          </div>
+          <div class="card-body p-3 img-wrap">
+            <img src="{{ url_for('documents', filename=filename) }}"
+                 class="rounded border"
+                 alt="{{ filename }}">
+          </div>
+        </div>
+
+        <div class="accordion shadow-sm" id="ocrAccordion">
+          <div class="accordion-item border-0">
+            <h2 class="accordion-header" id="headingOne">
+              <button class="accordion-button collapsed fw-semibold" type="button"
+                      data-bs-toggle="collapse" data-bs-target="#collapseOne"
+                      aria-expanded="false" aria-controls="collapseOne">
+                🔍 OCR brut (debug)
+              </button>
+            </h2>
+
+            <div id="collapseOne" class="accordion-collapse collapse" aria-labelledby="headingOne"
+                 data-bs-parent="#ocrAccordion">
+              <div class="accordion-body">
+                <div class="bg-dark text-light rounded p-3 mono">
+                  <pre style="white-space: pre-wrap;">{{ raw_text }}</pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
